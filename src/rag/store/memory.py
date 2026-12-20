@@ -36,6 +36,26 @@ class MemoryStore:
             self._chunks[c.chunk_id] = c
         self._dirty = True
 
+    def add_document_with_chunks(self, meta: SourceMeta, chunks: list[Chunk]) -> None:
+        """Validate the complete write before mutating the in-memory store."""
+        dimensions = None
+        for chunk in chunks:
+            if chunk.embedding is None:
+                raise ValueError("chunks must be embedded before they are stored")
+            try:
+                vector = np.asarray(chunk.embedding, dtype=float)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("chunk embeddings must be numeric vectors") from exc
+            if vector.ndim != 1 or vector.size == 0 or not np.isfinite(vector).all():
+                raise ValueError("chunk embeddings must be non-empty finite vectors")
+            if dimensions is None:
+                dimensions = vector.size
+            elif vector.size != dimensions:
+                raise ValueError("all chunk embeddings must have the same dimension")
+
+        self.add_document(meta)
+        self.add_chunks(chunks)
+
     def existing_hashes(self, hashes: list[str]) -> set[str]:
         known = {c.text_hash for c in self._chunks.values()}
         return {h for h in hashes if h in known}

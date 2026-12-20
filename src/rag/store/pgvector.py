@@ -7,6 +7,7 @@ when TEST_DATABASE_URL is set.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Optional
 
@@ -109,6 +110,32 @@ class PgVectorStore:
                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector) ON CONFLICT (chunk_id) DO NOTHING""",
                         (c.chunk_id, c.doc_id, c.page, c.index, c.text, c.text_hash,
                          c.access_level, _vec(c.embedding)),
+                    )
+
+    def add_document_with_chunks(self, meta: SourceMeta, chunks: list[Chunk]) -> None:
+        """Insert document metadata and its chunks in one database transaction."""
+        for chunk in chunks:
+            if chunk.embedding is None:
+                raise ValueError("chunks must be embedded before they are stored")
+            if len(chunk.embedding) != self.dim:
+                raise ValueError(f"chunk embedding dimension {len(chunk.embedding)} does not match store dimension {self.dim}")
+            if not all(math.isfinite(float(value)) for value in chunk.embedding):
+                raise ValueError("chunk embeddings must contain only finite numbers")
+
+        with self._connect() as conn:
+            with conn.transaction():
+                conn.execute(
+                    """INSERT INTO documents (doc_id, title, publisher, published, url, retrieved, file_name, access_level)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (doc_id) DO NOTHING""",
+                    (meta.doc_id, meta.title, meta.publisher, meta.published, meta.url,
+                     meta.retrieved, meta.file_name, meta.access_level),
+                )
+                for chunk in chunks:
+                    conn.execute(
+                        """INSERT INTO chunks (chunk_id, doc_id, page, idx, text, text_hash, access_level, embedding)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector) ON CONFLICT (chunk_id) DO NOTHING""",
+                        (chunk.chunk_id, chunk.doc_id, chunk.page, chunk.index, chunk.text, chunk.text_hash,
+                         chunk.access_level, _vec(chunk.embedding)),
                     )
 
     def existing_hashes(self, hashes: list[str]) -> set[str]:

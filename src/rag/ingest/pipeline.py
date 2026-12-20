@@ -79,7 +79,7 @@ def ingest_file(
             for c, v in zip(batch, vectors):
                 c.embedding = v
 
-        store.add_document(
+        store.add_document_with_chunks(
             SourceMeta(
                 doc_id=doc_id,
                 title=meta.get("title") or path.stem,
@@ -89,9 +89,9 @@ def ingest_file(
                 retrieved=meta.get("retrieved", ""),
                 file_name=meta.get("file_name") or path.name,
                 access_level=access_level,
-            )
+            ),
+            fresh,
         )
-        store.add_chunks(fresh)
         result.chunks_added = len(fresh)
         result.status = "ingested"
         log.info("ingested doc=%s chunks=%d scanned_pages=%d", doc_id, len(fresh), len(scanned))

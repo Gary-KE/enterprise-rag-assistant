@@ -79,7 +79,7 @@ def test_reingesting_same_file_is_skipped(pipeline, settings):
 
 def test_duplicate_passages_in_another_file_are_not_stored_twice(tmp_path, pipeline, settings):
     copy = tmp_path / "copy.txt"
-    copy.write_text((FIXTURES / "sample_act.txt").read_text() + "\f One extra page with new words here today.")
+    copy.write_text((FIXTURES / "sample_act.txt").read_text() + " One extra page with new words here today.")
     res = ingest_file(copy, {"title": "Copy"}, pipeline.store, pipeline.embedder, settings)
     assert res.status == "ingested"
     assert res.duplicate_chunks_skipped > 0
@@ -91,6 +91,20 @@ def test_empty_document_reports_why(tmp_path, pipeline, settings):
     empty.write_text("   ")
     res = ingest_file(empty, {}, pipeline.store, pipeline.embedder, settings)
     assert res.status == "failed" and "no extractable text" in res.error
+
+
+def test_failed_embedding_does_not_leave_document_marked_duplicate(pipeline, settings):
+    class InvalidEmbedder:
+        def embed(self, texts):
+            return [None for _ in texts]
+
+    path = FIXTURES / "sample_act.txt"
+    failed = ingest_file(path, SAMPLE_META, pipeline.store, InvalidEmbedder(), settings)
+    assert failed.status == "failed"
+    assert not pipeline.store.has_document(failed.doc_id)
+
+    retried = ingest_file(path, SAMPLE_META, pipeline.store, pipeline.embedder, settings)
+    assert retried.status == "ingested"
 
 
 def test_ligatures_are_normalised_for_search():
