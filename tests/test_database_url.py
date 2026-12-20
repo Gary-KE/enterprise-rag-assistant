@@ -37,7 +37,8 @@ def test_invalid_urls_fail_without_echoing_input(dsn):
         inspect_database_url(dsn)
 
     assert "secret" not in str(error.value)
-    assert dsn not in str(error.value)
+    if dsn:
+        assert dsn not in str(error.value)
 
 
 def test_encoded_reserved_characters_in_password_are_accepted():
