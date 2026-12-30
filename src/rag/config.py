@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
 class Settings:
+    # Secrets use repr=False so printing or logging a Settings object never shows them.
     # chunking (words, roughly 1.4 tokens each)
     chunk_words: int = 350
     chunk_overlap: int = 50
@@ -28,7 +29,7 @@ class Settings:
     max_answer_retries: int = 1
 
     # api
-    jwt_secret: str = ""
+    jwt_secret: str = field(default="", repr=False)
     jwt_ttl_minutes: int = 60
     allow_dev_token: bool = False             # never enable in a real deployment
     rate_limit_per_min: int = 30
@@ -39,24 +40,24 @@ class Settings:
     # providers and storage
     providers: str = "fake"                   # fake | http
     store: str = "memory"                     # memory | pgvector
-    database_url: str = ""
+    database_url: str = field(default="", repr=False)
     embed_dim: int = 256
     llm_base_url: str = ""
-    llm_api_key: str = ""
+    llm_api_key: str = field(default="", repr=False)
     llm_model: str = ""
     llm_fallback_models: str = ""             # comma-separated, tried in order when a model's quota runs out
     llm_min_interval_s: float = 0.0           # minimum seconds between model calls (pacing)
     llm_backup_base_url: str = ""             # a second provider used when every model above is out of quota
     llm_backup_model: str = ""
-    llm_backup_api_key: str = ""              # empty = reuse the embedding key (same provider, e.g. Gemini)
+    llm_backup_api_key: str = field(default="", repr=False)  # empty = reuse the embedding key (same provider, e.g. Gemini)
     llm_reasoning_effort: str = ""            # "low" | "medium" | "high" for reasoning models; empty = provider default
     embed_base_url: str = ""
-    embed_api_key: str = ""
+    embed_api_key: str = field(default="", repr=False)
     embed_model: str = ""
     rerank_base_url: str = ""                 # optional: leave empty to use the baseline reranker
-    rerank_api_key: str = ""
+    rerank_api_key: str = field(default="", repr=False)
     rerank_model: str = ""
-    admin_key: str = ""                       # exchanged for an admin token that may upload documents
+    admin_key: str = field(default="", repr=False)  # exchanged for an admin token that may upload documents
 
     @classmethod
     def from_env(cls) -> "Settings":

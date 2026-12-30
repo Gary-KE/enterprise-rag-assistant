@@ -67,6 +67,11 @@ def _or_query(query: str) -> str:
     return " | ".join(terms)
 
 
+class DatabaseConnectionError(RuntimeError):
+    """Raised when the database cannot be reached. Never carries the provider's message, which can
+    contain the host, user name or parts of a malformed connection string."""
+
+
 class PgVectorStore:
     def __init__(self, database_url: str, dim: int):
         import psycopg  # imported lazily so the package works without the postgres extra
@@ -76,7 +81,14 @@ class PgVectorStore:
         self.dim = dim
 
     def _connect(self):
-        return self._psycopg.connect(self.url, autocommit=True)
+        try:
+            return self._psycopg.connect(self.url, autocommit=True)
+        except self._psycopg.Error as exc:
+            # `from None` drops the original exception from tracebacks, so logs never show its message.
+            raise DatabaseConnectionError(
+                f"could not connect to the database ({type(exc).__name__}); "
+                "check the DATABASE_URL secret with the 'Check the DATABASE_URL secret' workflow"
+            ) from None
 
     def init_schema(self) -> None:
         with self._connect() as conn:
